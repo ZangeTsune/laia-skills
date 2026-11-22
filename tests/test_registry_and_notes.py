@@ -1,10 +1,14 @@
-"""Tests unitarios para el registro hexagonal y clasificador de notas de laia-skills."""
+"""Tests unitarios para el registro hexagonal, scaffolding autoadscrito y clasificador de notas de laia-skills."""
 
 from pathlib import Path
 import tempfile
 import unittest
 
 from laia_skills.application.registry_service import SkillRegistryService
+from laia_skills.entrypoints.cli import (
+    discover_plugin_skills,
+    scaffold_self_subscribed_skill,
+)
 from laia_skills.infrastructure.builtin_skills import MarkdownNoteOrganizerSkill
 
 
@@ -40,6 +44,25 @@ class SkillRegistryAndNotesTest(unittest.TestCase):
             )
             self.assertFalse(execution_result.succeeded)
             self.assertIn("content", execution_result.summary)
+
+    def test_scaffold_generates_self_subscribed_skill_with_health_and_heal_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            plugins_dir = Path(temporary_directory) / "plugins"
+            created_file = scaffold_self_subscribed_skill(
+                identifier="auditoria_red",
+                title="Auditoría de Red",
+                description="Verifica latencia local bajo demanda",
+                plugins_dir=plugins_dir,
+            )
+            self.assertTrue(created_file.exists())
+            loaded_plugins = discover_plugin_skills(plugins_dir=plugins_dir)
+            self.assertEqual(len(loaded_plugins), 1)
+            plugin = loaded_plugins[0]
+            self.assertEqual(plugin.definition().identifier, "auditoria_red")  # type: ignore[attr-defined]
+            healthy, _detail = plugin.check_health()  # type: ignore[attr-defined]
+            self.assertTrue(healthy)
+            healed, _msg = plugin.self_heal()  # type: ignore[attr-defined]
+            self.assertTrue(healed)
 
 
 if __name__ == "__main__":

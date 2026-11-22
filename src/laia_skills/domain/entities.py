@@ -1,4 +1,4 @@
-"""Entidades de dominio para el catálogo de skills autónomas de Laia."""
+"""Entidades de dominio para el catálogo de skills autónomas, autodescubribles y autocurativas de Laia."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -6,13 +6,15 @@ from typing import Any
 
 @dataclass(frozen=True)
 class SkillDefinition:
-    """Describe los metadatos inmutables de una skill ejecutable."""
+    """Describe los metadatos inmutables de una skill ejecutable bajo demanda."""
 
     identifier: str
     title: str
     description: str
     category: str
     required_parameters: tuple[str, ...] = field(default_factory=tuple)
+    trigger_phrases: tuple[str, ...] = field(default_factory=tuple)
+    keywords: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)
