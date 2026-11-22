@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -11,17 +12,29 @@ from laia_skills.domain.entities import SkillDefinition, SkillExecutionResult
 
 
 class ReusWeatherSkill:
-    """Consulta el estado meteorológico actual y diario en Reus mediante Open-Meteo (100% gratuito)."""
+    """Consulta el estado meteorológico actual y diario mediante Open-Meteo usando variables de .env."""
 
     def __init__(
         self,
-        latitude: float = 41.1561,
-        longitude: float = 1.1069,
-        location_name: str = "Reus",
+        latitude: float | None = None,
+        longitude: float | None = None,
+        location_name: str | None = None,
     ) -> None:
-        self._latitude = latitude
-        self._longitude = longitude
-        self._location_name = location_name
+        self._latitude = (
+            latitude
+            if latitude is not None
+            else float(os.environ.get("LOCATION_LAT", "0.0") or "0.0")
+        )
+        self._longitude = (
+            longitude
+            if longitude is not None
+            else float(os.environ.get("LOCATION_LON", "0.0") or "0.0")
+        )
+        self._location_name = (
+            location_name
+            if location_name is not None
+            else (os.environ.get("LOCATION_NAME", "Local").strip() or "Local")
+        )
 
     def definition(self) -> SkillDefinition:
         return SkillDefinition(
