@@ -29,7 +29,10 @@ class BuscarNotasSkill:
         return SkillDefinition(
             identifier="buscar_notas",
             title="Buscar notas",
-            description="Busca texto en el segundo cerebro (~/notas) y resume coincidencias.",
+            description=(
+                "Devuelve el texto guardado en ~/notas. "
+                "Un listado trae solo las notas con contenido, sin carpetas vacías."
+            ),
             category="notes",
             required_parameters=("query",),
             trigger_phrases=("/notas", "busca en notas", "encuentra en el vault"),
@@ -37,8 +40,16 @@ class BuscarNotasSkill:
         )
 
     def execute(self, parameters: dict[str, Any]) -> SkillExecutionResult:
-        query = str(parameters.get("query") or parameters.get("q") or "").strip().lower()
+        raw_query = str(parameters.get("query") or parameters.get("q") or "").strip()
         notes_root = Path(parameters.get("notes_root") or "/home/laia/notas")
+        listed = self._listing_summary(raw_query, notes_root)
+        if listed is not None:
+            return SkillExecutionResult(
+                skill_identifier="buscar_notas",
+                succeeded=True,
+                summary=listed,
+            )
+        query = raw_query.lower()
         if not query:
             return SkillExecutionResult(
                 skill_identifier="buscar_notas",
@@ -57,6 +68,8 @@ class BuscarNotasSkill:
             try:
                 text = md_file.read_text(encoding="utf-8", errors="replace")
             except Exception:
+                continue
+            if md_file.name.lower() == "readme.md" or "sistema" in md_file.parts:
                 continue
             if query in text.lower() or query in md_file.stem.lower():
                 relative = md_file.relative_to(notes_root)
@@ -79,6 +92,22 @@ class BuscarNotasSkill:
             succeeded=True,
             summary=f"Encontré {len(hits)} nota(s) para «{query}»:\n" + "\n".join(hits),
         )
+
+    @staticmethod
+    def _listing_summary(query: str, notes_root: Path) -> str | None:
+        try:
+            from laia_core_orchestrator.domain.notes_listing import (
+                is_notes_listing_request,
+                render_saved_notes,
+                requested_categories,
+            )
+        except ImportError:
+            return None
+        if not is_notes_listing_request(query):
+            return None
+        if not notes_root.exists():
+            return ""
+        return render_saved_notes(notes_root, requested_categories(query))
 
     def check_health(self) -> tuple[bool, str]:
         notes_root = Path("/home/laia/notas")
